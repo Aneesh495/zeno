@@ -2,8 +2,6 @@
 HAXE = haxe
 BIN_DIR = bin
 
-export HAXE_STD_PATH ?= /opt/homebrew/lib/haxe/std
-export PATH := /opt/homebrew/bin:$(PATH)
 
 .PHONY: all test bench clean js neko python run
 

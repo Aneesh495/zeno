@@ -11,8 +11,6 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 cd "${ROOT_DIR}"
 
-export HAXE_STD_PATH="/opt/homebrew/lib/haxe/std"
-export PATH="/opt/homebrew/bin:${PATH}"
 
 echo "================================================================================"
 echo "  ZENO FULL VERIFICATION SUITE & INTEGRITY GATE"
@@ -38,7 +36,7 @@ node bin/zeno.js sim 60
 
 # 5. Compile and Run Native C ABI Verification
 echo -e "\n[Step 5/7] Compiling and executing native C ABI example..."
-clang -std=c99 -Wall -Wextra -pedantic c_interop/zeno_example.c -o bin/zeno_c_example
+"${CC:-cc}" -std=c99 -Wall -Wextra -pedantic c_interop/zeno_example.c -o bin/zeno_c_example
 ./bin/zeno_c_example
 
 # 6. Run Python Analysis & Chaos Tools

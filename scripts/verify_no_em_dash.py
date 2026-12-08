@@ -5,8 +5,8 @@ import sys
 def scan_files():
     found_invalid = False
     for root, dirs, files in os.walk('.'):
-        if '.git' in root or 'bin' in root or 'export' in root:
-            continue
+        if root == '.':
+            dirs[:] = [name for name in dirs if name not in {'.git', 'bin', 'export'}]
         for f in files:
             path = os.path.join(root, f)
             with open(path, 'rb') as fp:

@@ -1,0 +1,28 @@
+name: Native C example
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the standalone C example
+        run: |
+          stage="$(mktemp -d)"
+          cp c_interop/zeno_api.h c_interop/zeno_example.c "$stage/"
+          cd "$stage"
+          "$CC" -std=c99 -Wall -Wextra -pedantic -fsanitize=undefined -fno-sanitize-recover=all zeno_example.c -o zeno_example
+          ./zeno_example

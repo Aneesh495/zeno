@@ -32,8 +32,8 @@ int main(void) {
 
     // 2. Verify saturation on overflow
     printf("\n[2/3] Testing fixed-point saturation bounds...\n");
-    zeno_fp_t large_a = zeno_fp_from_int(50000);
-    zeno_fp_t large_b = zeno_fp_from_int(50000);
+    zeno_fp_t large_a = zeno_fp_from_int(1000);
+    zeno_fp_t large_b = zeno_fp_from_int(1000);
     zeno_fp_t sat_prod = zeno_fp_mul(large_a, large_b);
     assert(sat_prod == ZENO_FP_MAX);
     printf("  ✓ Large multiplication overflow saturated to ZENO_FP_MAX (0x%08X).\n", (uint32_t)sat_prod);

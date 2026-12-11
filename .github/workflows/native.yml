@@ -26,3 +26,19 @@ jobs:
           cd "$stage"
           "$CC" -std=c99 -Wall -Wextra -pedantic -fsanitize=undefined -fno-sanitize-recover=all zeno_example.c -o zeno_example
           ./zeno_example
+
+  telemetry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check trace comparison success and failure
+        run: |
+          stage="$(mktemp -d)"
+          printf '%s\n' 'Tick 0 | Entities: 1 | Rollbacks: 0 | State Hash: 01020304' >"$stage/a.log"
+          printf '%s\n' 'Tick 0 | Entities: 1 | Rollbacks: 0 | State Hash: ffffffff' >"$stage/b.log"
+          python3 python/zeno_analysis.py | grep -F 'determinism not verified'
+          python3 python/zeno_analysis.py "$stage/a.log" "$stage/a.log" | grep -F 'Matched all 1 recorded checkpoints.'
+          if python3 python/zeno_analysis.py "$stage/a.log" "$stage/b.log"; then
+            echo 'Different checkpoints were incorrectly accepted' >&2
+            exit 1
+          fi

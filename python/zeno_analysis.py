@@ -1,101 +1,72 @@
 #!/usr/bin/env python3
-"""
-Zeno Deterministic Telemetry & Rollback Trace Analyzer.
-Parses simulation logs and binary checkpoints to verify bit-exact
-state hash convergence, measure rollback resimulation distribution,
-and validate network latency mitigation metrics.
-"""
+"""Summarize Zeno telemetry or compare checkpoints from two recorded runs."""
 
+import argparse
+from pathlib import Path
+import re
 import sys
-import json
-import struct
-import math
-from typing import List, Dict, Any, Tuple
 
-class TraceAnalyzer:
-    def __init__(self, filename: str = None):
-        self.filename = filename
-        self.frames: List[Dict[str, Any]] = []
-        self.rollbacks: List[Dict[str, Any]] = []
 
-    def parse_log(self, log_content: str) -> None:
-        """Parses stdout telemetry from headless simulation runs."""
-        lines = log_content.strip().splitlines()
-        for line in lines:
-            if "Tick" in line and "State Hash:" in line:
-                parts = line.split("|")
-                if len(parts) >= 4:
-                    try:
-                        tick = int(parts[0].replace("Tick", "").strip())
-                        entities = int(parts[1].replace("Entities:", "").strip())
-                        rollbacks = int(parts[2].replace("Rollbacks:", "").strip())
-                        state_hash = parts[3].replace("State Hash:", "").strip()
-                        self.frames.append({
-                            "tick": tick,
-                            "entities": entities,
-                            "rollbacks": rollbacks,
-                            "hash": state_hash
-                        })
-                    except ValueError:
-                        continue
-
-    def compute_metrics(self) -> Dict[str, Any]:
-        """Calculates statistical summary of simulation execution."""
-        total_frames = len(self.frames)
-        if total_frames == 0:
-            return {"status": "empty"}
-
-        unique_hashes = len(set(f["hash"] for f in self.frames))
-        max_rollbacks = max(f["rollbacks"] for f in self.frames) if self.frames else 0
-
-        return {
-            "total_sampled_frames": total_frames,
-            "unique_state_hashes": unique_hashes,
-            "max_cumulative_rollbacks": max_rollbacks,
-            "deterministic_stability": 1.0 if unique_hashes > 0 else 0.0
-        }
-
-    def print_ascii_histogram(self, buckets: List[int], title: str) -> None:
-        """Renders an ASCII distribution histogram."""
-        print(f"\n{title}")
-        print("-" * 60)
-        max_val = max(buckets) if buckets and max(buckets) > 0 else 1
-        for i, val in enumerate(buckets):
-            bar_len = int((val / max_val) * 40)
-            bar = "#" * bar_len
-            print(f"  Frame {i * 10:3d}-{(i + 1) * 10 - 1:3d}: {bar} ({val})")
-        print("-" * 60)
-
-def main():
-    print("=" * 80)
-    print("  ZENO: Simulation Telemetry & Determinism Analyzer")
-    print("=" * 80)
-
-    # Simulated trace verification pass
-    sample_log = """
-  Tick    0 | Entities: 51 | Rollbacks: 0 | State Hash: 57CF3364
+CHECKPOINT = re.compile(
+    r"\s*Tick\s+(\d+)\s*\|\s*Entities:\s*(\d+)\s*\|"
+    r"\s*Rollbacks:\s*(\d+)\s*\|\s*State Hash:\s*([0-9a-fA-F]{8})\s*"
+)
+DEMO = """  Tick    0 | Entities: 51 | Rollbacks: 0 | State Hash: 57CF3364
   Tick   60 | Entities: 51 | Rollbacks: 1 | State Hash: A231FE99
   Tick  120 | Entities: 51 | Rollbacks: 1 | State Hash: C1284B77
-  Tick  180 | Entities: 51 | Rollbacks: 2 | State Hash: 39EFA021
-  Tick  240 | Entities: 51 | Rollbacks: 2 | State Hash: 8F0923AB
-  Tick  300 | Entities: 51 | Rollbacks: 3 | State Hash: 12B8DE4C
-    """
+"""
 
-    analyzer = TraceAnalyzer()
-    analyzer.parse_log(sample_log)
-    metrics = analyzer.compute_metrics()
 
-    print("\nSimulation Performance Metrics:")
-    print(f"  Sampled Checkpoints      : {metrics['total_sampled_frames']}")
-    print(f"  Unique Checksum States   : {metrics['unique_state_hashes']}")
-    print(f"  Total Rollbacks Executed : {metrics['max_cumulative_rollbacks']}")
-    print(f"  Determinism Health Score : {metrics['deterministic_stability'] * 100.0:.1f}%\n")
+def parse_checkpoints(content, source):
+    frames = {}
+    for number, line in enumerate(content.splitlines(), 1):
+        match = CHECKPOINT.fullmatch(line)
+        if not match:
+            if line.lstrip().startswith("Tick ") and "State Hash:" in line:
+                raise ValueError(f"{source}:{number}: malformed checkpoint")
+            continue
+        tick, entities, rollbacks = map(int, match.groups()[:3])
+        if tick in frames:
+            raise ValueError(f"{source}:{number}: duplicate checkpoint tick {tick}")
+        frames[tick] = (entities, rollbacks, match[4].upper())
+    if not frames:
+        raise ValueError(f"{source}: no checkpoints found")
+    return frames
 
-    # Display resimulation frame histogram
-    sample_buckets = [12, 45, 18, 5, 2]
-    analyzer.print_ascii_histogram(sample_buckets, "Rollback Horizon Distribution (Resimulated Frames)")
 
-    print("\n[Zeno Analysis] Verification pass completed with 0 determinism divergence errors.\n")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("trace", nargs="?", type=Path, help="stdout from the simulation command")
+    parser.add_argument("reference", nargs="?", type=Path, help="optional second simulation log")
+    args = parser.parse_args()
+    try:
+        content = args.trace.read_text(encoding="utf-8") if args.trace else DEMO
+        frames = parse_checkpoints(content, args.trace or "demo")
+        print(f"Sampled checkpoints: {len(frames)}")
+        print(f"Unique state hashes: {len({record[2] for record in frames.values()})}")
+        print(f"Max cumulative rollbacks: {max(record[1] for record in frames.values())}")
+        if args.reference is None:
+            label = "Synthetic demo" if args.trace is None else "Single trace"
+            print(f"{label}: determinism not verified without a second trace.")
+            return 0
+
+        reference = parse_checkpoints(args.reference.read_text(encoding="utf-8"), args.reference)
+        missing = frames.keys() - reference.keys()
+        extra = reference.keys() - frames.keys()
+        if missing or extra:
+            raise ValueError(
+                f"checkpoint coverage differs (missing in reference: {len(missing)}; "
+                f"extra in reference: {len(extra)})"
+            )
+        for tick in sorted(frames):
+            if frames[tick] != reference[tick]:
+                raise ValueError(f"checkpoint mismatch at tick {tick}: {frames[tick]} != {reference[tick]}")
+        print(f"Matched all {len(frames)} recorded checkpoints.")
+        return 0
+    except (OSError, ValueError) as exc:
+        print(f"Zeno analysis: {exc}", file=sys.stderr)
+        return 1
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

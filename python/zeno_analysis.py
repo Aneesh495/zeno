@@ -19,6 +19,7 @@ DEMO = """  Tick    0 | Entities: 51 | Rollbacks: 0 | State Hash: 57CF3364
 
 def parse_checkpoints(content, source):
     frames = {}
+    previous_tick = previous_rollbacks = None
     for number, line in enumerate(content.splitlines(), 1):
         match = CHECKPOINT.fullmatch(line)
         if not match:
@@ -28,7 +29,15 @@ def parse_checkpoints(content, source):
         tick, entities, rollbacks = map(int, match.groups()[:3])
         if tick in frames:
             raise ValueError(f"{source}:{number}: duplicate checkpoint tick {tick}")
+        if previous_tick is not None and tick < previous_tick:
+            raise ValueError(f"{source}:{number}: checkpoint tick {tick} follows {previous_tick}")
+        if previous_rollbacks is not None and rollbacks < previous_rollbacks:
+            raise ValueError(
+                f"{source}:{number}: rollback count decreased from {previous_rollbacks} "
+                f"to {rollbacks} at tick {tick}"
+            )
         frames[tick] = (entities, rollbacks, match[4].upper())
+        previous_tick, previous_rollbacks = tick, rollbacks
     if not frames:
         raise ValueError(f"{source}: no checkpoints found")
     return frames

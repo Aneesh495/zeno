@@ -42,3 +42,19 @@ jobs:
             echo 'Different checkpoints were incorrectly accepted' >&2
             exit 1
           fi
+          printf '%s\n' \
+            'Tick 60 | Entities: 1 | Rollbacks: 1 | State Hash: ffffffff' \
+            'Tick 0 | Entities: 1 | Rollbacks: 0 | State Hash: 01020304' >"$stage/reordered.log"
+          if python3 python/zeno_analysis.py "$stage/reordered.log" 2>"$stage/error"; then
+            echo 'A reordered trace was incorrectly accepted' >&2
+            exit 1
+          fi
+          grep -F 'checkpoint tick 0 follows 60' "$stage/error"
+          printf '%s\n' \
+            'Tick 0 | Entities: 1 | Rollbacks: 1 | State Hash: 01020304' \
+            'Tick 60 | Entities: 1 | Rollbacks: 0 | State Hash: ffffffff' >"$stage/regressed.log"
+          if python3 python/zeno_analysis.py "$stage/regressed.log" 2>"$stage/error"; then
+            echo 'A rollback counter regression was incorrectly accepted' >&2
+            exit 1
+          fi
+          grep -F 'rollback count decreased from 1 to 0 at tick 60' "$stage/error"

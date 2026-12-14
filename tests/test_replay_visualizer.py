@@ -1,0 +1,58 @@
+"""CLI regression tests for the binary replay timeline."""
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "python/replay_visualizer.py"
+
+
+def replay(*rows):
+    """Encode the valid version-1 fixture using the writer's field widths."""
+    magic = b"ZENO_REPLAY"
+    data = struct.pack("<H", len(magic)) + magic
+    data += struct.pack("<6i", 1, 1337, max(map(len, rows)), 60, len(rows), len(rows))
+    for frame, inputs in enumerate(rows):
+        data += struct.pack("<iiB", frame, 0, len(inputs))
+        data += struct.pack(f"<{len(inputs)}i", *inputs)
+    return data
+
+
+class ReplayTimelineTests(unittest.TestCase):
+    def inspect(self, *rows):
+        with tempfile.TemporaryDirectory() as stage:
+            path = pathlib.Path(stage) / "fixture.znr"
+            path.write_bytes(replay(*rows))
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(path)],
+                check=True, text=True, capture_output=True,
+            )
+        self.assertEqual(result.stderr, "")
+        return result.stdout
+
+    def test_multiplayer_timeline_includes_extra_input_with_frame(self):
+        report = self.inspect((1, 2, 0x100, 0x200), (3, 4, 0x101, 0x201))
+        self.assertIn("Player Count   : 4", report)
+        self.assertIn("Frame 0 additional inputs: Player 2=0x0100, Player 3=0x0200", report)
+        self.assertIn("Frame 1 additional inputs: Player 2=0x0101, Player 3=0x0201", report)
+
+    def test_two_player_timeline_retains_the_existing_columns(self):
+        report = self.inspect((1, 2))
+        self.assertIn("Player 0 Input", report)
+        self.assertIn("Player 1 Input", report)
+        self.assertIn("0x0001", report)
+        self.assertIn("0x0002", report)
+        self.assertNotIn("additional inputs:", report)
+
+    def test_additional_inputs_respect_the_same_preview_limit(self):
+        report = self.inspect(*([(1, 2, 3)] * 21))
+        self.assertIn("Frame 19 additional inputs: Player 2=0x0003", report)
+        self.assertNotIn("Frame 20 additional inputs:", report)
+        self.assertIn("1 additional frames truncated", report)
+
+
+if __name__ == "__main__":
+    unittest.main()

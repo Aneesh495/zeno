@@ -81,6 +81,12 @@ class ReplayVisualizer:
             p1 = f"0x{f['inputs'][1]:04X}" if len(f['inputs']) > 1 else "---"
             chk = f"0x{f['checkpoint_hash'] & 0xFFFFFFFF:08X}" if f['checkpoint_hash'] != 0 else "(speculative)"
             print(f" {f['frame']:^8} | {p0:^16} | {p1:^16} | {chk:^16}")
+            extra_inputs = ", ".join(
+                f"Player {player}=0x{bits:04X}"
+                for player, bits in enumerate(f["inputs"][2:], start=2)
+            )
+            if extra_inputs:
+                print(f"  Frame {f['frame']} additional inputs: {extra_inputs}")
 
         if len(self.frames) > limit:
             print(f"  ... [ {len(self.frames) - limit} additional frames truncated ] ...")

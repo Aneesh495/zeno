@@ -31,6 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check binary replay timeline
+        run: python3 -m unittest discover -s tests -p 'test_replay_visualizer.py'
       - name: Check trace comparison success and failure
         run: |
           stage="$(mktemp -d)"

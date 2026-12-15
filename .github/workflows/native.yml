@@ -18,7 +18,7 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and run the standalone C example
         run: |
           stage="$(mktemp -d)"
@@ -30,7 +30,7 @@ jobs:
   telemetry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check binary replay timeline
         run: python3 -m unittest discover -s tests -p 'test_replay_visualizer.py'
       - name: Check trace comparison success and failure

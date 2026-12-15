@@ -7,7 +7,7 @@ and visualizes player input streams and periodic state checkpoints.
 
 import sys
 import struct
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict
 
 class ReplayVisualizer:
     def __init__(self):
@@ -22,18 +22,27 @@ class ReplayVisualizer:
     def decode_stream(self, data: bytes) -> bool:
         """Parses the packed binary replay format."""
         offset = 0
-        if len(data) < 20:
+        def incomplete():
+            print("Error: Incomplete replay (recording ended mid-file)", file=sys.stderr)
             return False
 
+        if len(data) < 2:
+            return incomplete()
+
         # Read magic string (int16 length prefix + utf-8 bytes)
-        str_len = struct.unpack_from("<h", data, offset)[0]
+        str_len = struct.unpack_from("<H", data, offset)[0]
         offset += 2
+        if len(data) - offset < str_len:
+            return incomplete()
         self.magic = data[offset:offset + str_len].decode("utf-8", errors="ignore")
         offset += str_len
 
         if self.magic != "ZENO_REPLAY":
-            print(f"Error: Invalid replay magic '{self.magic}' (expected 'ZENO_REPLAY')")
+            print(f"Error: Invalid replay magic '{self.magic}' (expected 'ZENO_REPLAY')", file=sys.stderr)
             return False
+
+        if len(data) - offset < 24:
+            return incomplete()
 
         # Read header fields (version, seed, players, tick_rate, total_frames)
         self.version, self.initial_seed, self.player_count, self.tick_rate_hz, self.total_frames = struct.unpack_from("<iiiii", data, offset)
@@ -45,8 +54,12 @@ class ReplayVisualizer:
 
         self.frames = []
         for _ in range(frame_count):
+            if len(data) - offset < 9:
+                return incomplete()
             frame_idx, chk_hash, num_players = struct.unpack_from("<iiB", data, offset)
             offset += 9
+            if len(data) - offset < 4 * num_players:
+                return incomplete()
 
             player_inputs = []
             for _ in range(num_players):
@@ -119,7 +132,8 @@ if __name__ == "__main__":
         with open(sys.argv[1], "rb") as fp:
             raw = fp.read()
             viz = ReplayVisualizer()
-            if viz.decode_stream(raw):
-                viz.print_timeline()
+            if not viz.decode_stream(raw):
+                sys.exit(1)
+            viz.print_timeline()
     else:
         run_synthetic_test()

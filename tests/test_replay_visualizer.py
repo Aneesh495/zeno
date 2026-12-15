@@ -33,6 +33,21 @@ class ReplayTimelineTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return result.stdout
 
+    def test_truncated_recording_reports_an_error_without_a_traceback(self):
+        valid = replay((1, 2), (3, 4))
+        for size in (5, 25, 35, 41, len(valid) - 1):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as stage:
+                path = pathlib.Path(stage) / "interrupted.znr"
+                path.write_bytes(valid[:size])
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPT), str(path)],
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("Incomplete replay", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_multiplayer_timeline_includes_extra_input_with_frame(self):
         report = self.inspect((1, 2, 0x100, 0x200), (3, 4, 0x101, 0x201))
         self.assertIn("Player Count   : 4", report)

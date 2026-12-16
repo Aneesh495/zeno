@@ -1,4 +1,6 @@
 """CLI regression tests for the binary replay timeline."""
+import errno
+import os
 import pathlib
 import struct
 import subprocess
@@ -47,6 +49,23 @@ class ReplayTimelineTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn("Incomplete replay", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
+
+    def test_unreadable_replay_has_one_actionable_diagnostic(self):
+        with tempfile.TemporaryDirectory() as stage:
+            path = pathlib.Path(stage) / "missing.znr"
+            for supplied, code in ((path, errno.ENOENT), (path.parent, errno.EISDIR)):
+                reason = os.strerror(code)
+                with self.subTest(path=supplied):
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPT), str(supplied)],
+                        text=True, capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(len(result.stderr.splitlines()), 1)
+                    self.assertIn("Cannot read replay", result.stderr)
+                    self.assertIn(str(supplied), result.stderr)
+                    self.assertIn(reason, result.stderr)
 
     def test_multiplayer_timeline_includes_extra_input_with_frame(self):
         report = self.inspect((1, 2, 0x100, 0x200), (3, 4, 0x101, 0x201))

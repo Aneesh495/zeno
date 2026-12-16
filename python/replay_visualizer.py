@@ -129,11 +129,17 @@ def run_synthetic_test():
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        with open(sys.argv[1], "rb") as fp:
-            raw = fp.read()
-            viz = ReplayVisualizer()
-            if not viz.decode_stream(raw):
-                sys.exit(1)
-            viz.print_timeline()
+        path = sys.argv[1]
+        try:
+            with open(path, "rb") as fp:
+                raw = fp.read()
+        except OSError as exc:
+            print(f"Error: Cannot read replay {path!r}: {exc.strerror}", file=sys.stderr)
+            sys.exit(1)
+
+        viz = ReplayVisualizer()
+        if not viz.decode_stream(raw):
+            sys.exit(1)
+        viz.print_timeline()
     else:
         run_synthetic_test()

@@ -9,6 +9,11 @@ import sys
 import struct
 from typing import List, Dict
 
+def format_input_mask(bits: int) -> str:
+    """Render the raw bits of the replay writer's signed 32-bit field."""
+    return f"0x{bits & 0xFFFFFFFF:04X}"
+
+
 class ReplayVisualizer:
     def __init__(self):
         self.magic = ""
@@ -90,12 +95,12 @@ class ReplayVisualizer:
         print("-" * 80)
 
         for f in self.frames[:limit]:
-            p0 = f"0x{f['inputs'][0]:04X}" if len(f['inputs']) > 0 else "---"
-            p1 = f"0x{f['inputs'][1]:04X}" if len(f['inputs']) > 1 else "---"
+            p0 = format_input_mask(f["inputs"][0]) if len(f['inputs']) > 0 else "---"
+            p1 = format_input_mask(f["inputs"][1]) if len(f['inputs']) > 1 else "---"
             chk = f"0x{f['checkpoint_hash'] & 0xFFFFFFFF:08X}" if f['checkpoint_hash'] != 0 else "(speculative)"
             print(f" {f['frame']:^8} | {p0:^16} | {p1:^16} | {chk:^16}")
             extra_inputs = ", ".join(
-                f"Player {player}=0x{bits:04X}"
+                f"Player {player}={format_input_mask(bits)}"
                 for player, bits in enumerate(f["inputs"][2:], start=2)
             )
             if extra_inputs:

@@ -81,6 +81,13 @@ class ReplayTimelineTests(unittest.TestCase):
         self.assertIn("0x0002", report)
         self.assertNotIn("additional inputs:", report)
 
+    def test_button_masks_with_the_top_bit_are_shown_as_unsigned_hex(self):
+        report = self.inspect((-2147483648, -1, -2147483647))
+        self.assertIn("0x80000000", report)
+        self.assertIn("0xFFFFFFFF", report)
+        self.assertIn("Player 2=0x80000001", report)
+        self.assertNotIn("0x-", report)
+
     def test_additional_inputs_respect_the_same_preview_limit(self):
         report = self.inspect(*([(1, 2, 3)] * 21))
         self.assertIn("Frame 19 additional inputs: Player 2=0x0003", report)

@@ -50,6 +50,23 @@ class ReplayTimelineTests(unittest.TestCase):
                 self.assertIn("Incomplete replay", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
+    def test_declared_counts_must_match_serialized_frames(self):
+        valid = replay((1, 2), (3, 4))
+        offset = 2 + len(b"ZENO_REPLAY") + 4 * 4
+        for declared, stored in ((2, 0), (2, -1), (-1, -1), (3, 2)):
+            with self.subTest(declared=declared, stored=stored), tempfile.TemporaryDirectory() as stage:
+                path = pathlib.Path(stage) / "counts.znr"
+                data = bytearray(valid)
+                struct.pack_into("<ii", data, offset, declared, stored)
+                path.write_bytes(data)
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPT), str(path)],
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("Invalid replay frame counts", result.stderr)
+
     def test_unreadable_replay_has_one_actionable_diagnostic(self):
         with tempfile.TemporaryDirectory() as stage:
             path = pathlib.Path(stage) / "missing.znr"

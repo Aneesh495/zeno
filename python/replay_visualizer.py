@@ -56,6 +56,13 @@ class ReplayVisualizer:
         # Read frames count
         frame_count = struct.unpack_from("<i", data, offset)[0]
         offset += 4
+        # The writer records the same frame count in the header and body.
+        if frame_count < 0 or frame_count != self.total_frames:
+            print(
+                f"Error: Invalid replay frame counts (header={self.total_frames}, stream={frame_count})",
+                file=sys.stderr,
+            )
+            return False
 
         self.frames = []
         for _ in range(frame_count):

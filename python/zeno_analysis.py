@@ -23,7 +23,10 @@ def parse_checkpoints(content, source):
     for number, line in enumerate(content.splitlines(), 1):
         match = CHECKPOINT.fullmatch(line)
         if not match:
-            if line.lstrip().startswith("Tick ") and "State Hash:" in line:
+            if re.match(r"\s*Tick\b", line) and (
+                re.match(r"\s*Tick\s+[+\-]?\d", line)
+                or any(label in line for label in ("Entities:", "Rollbacks:", "State Hash:"))
+            ):
                 raise ValueError(f"{source}:{number}: malformed checkpoint")
             continue
         tick, entities, rollbacks = map(int, match.groups()[:3])

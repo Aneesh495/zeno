@@ -35,6 +35,21 @@ class ReplayTimelineTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return result.stdout
 
+    def test_malformed_telemetry_row_cannot_disappear_from_comparison(self):
+        valid = "Tick 0 | Entities: 1 | Rollbacks: 0 | State Hash: 01020304\n"
+        script = SCRIPT.with_name("zeno_analysis.py")
+        for bad in ("Tick\t60 | Entities: 2 | Rollbacks: 0 | State Hash: invalid",
+                    "Tick 60 | Entities: 2 | Rollbacks: 0",
+                    "Tick broken | Entities: 2 | Rollbacks: 0"):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as stage:
+                actual, reference = pathlib.Path(stage, "actual.log"), pathlib.Path(stage, "reference.log")
+                actual.write_text(valid + bad + "\n")
+                reference.write_text(valid)
+                result = subprocess.run([sys.executable, str(script), str(actual), str(reference)],
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("actual.log:2: malformed checkpoint", result.stderr)
+
     def test_truncated_recording_reports_an_error_without_a_traceback(self):
         valid = replay((1, 2), (3, 4))
         for size in (5, 25, 35, 41, len(valid) - 1):

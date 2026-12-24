@@ -101,6 +101,23 @@ class ReplayTimelineTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn("Invalid replay frame counts", result.stderr)
 
+    def test_invalid_header_and_oversized_player_record_are_rejected(self):
+        for field, value, diagnostic in ((2, 0, "Invalid player count"),
+                                         (2, 256, "Invalid player count"),
+                                         (3, 0, "Invalid tick rate"),
+                                         (3, -60, "Invalid tick rate"),
+                                         (2, 1, "Frame input count exceeds player count")):
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as stage:
+                data = bytearray(replay((1, 2)))
+                struct.pack_into("<i", data, 2 + len(b"ZENO_REPLAY") + field * 4, value)
+                path = pathlib.Path(stage, "invalid.znr")
+                path.write_bytes(data)
+                result = subprocess.run([sys.executable, str(SCRIPT), str(path)],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(diagnostic, result.stderr)
+
     def test_unreadable_replay_has_one_actionable_diagnostic(self):
         with tempfile.TemporaryDirectory() as stage:
             path = pathlib.Path(stage) / "missing.znr"

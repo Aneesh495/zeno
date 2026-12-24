@@ -39,12 +39,13 @@ class ReplayVisualizer:
         offset += 2
         if len(data) - offset < str_len:
             return incomplete()
-        self.magic = data[offset:offset + str_len].decode("utf-8", errors="ignore")
+        magic_bytes = data[offset:offset + str_len]
         offset += str_len
 
-        if self.magic != "ZENO_REPLAY":
-            print(f"Error: Invalid replay magic '{self.magic}' (expected 'ZENO_REPLAY')", file=sys.stderr)
+        if magic_bytes != b"ZENO_REPLAY":
+            print("Error: Invalid replay magic (expected ZENO_REPLAY)", file=sys.stderr)
             return False
+        self.magic = "ZENO_REPLAY"
 
         if len(data) - offset < 24:
             return incomplete()
@@ -52,6 +53,9 @@ class ReplayVisualizer:
         # Read header fields (version, seed, players, tick_rate, total_frames)
         self.version, self.initial_seed, self.player_count, self.tick_rate_hz, self.total_frames = struct.unpack_from("<iiiii", data, offset)
         offset += 20
+        if self.version != 1:
+            print(f"Error: Unsupported replay version {self.version}", file=sys.stderr)
+            return False
 
         # Read frames count
         frame_count = struct.unpack_from("<i", data, offset)[0]
@@ -85,6 +89,9 @@ class ReplayVisualizer:
                 "inputs": player_inputs
             })
 
+        if offset != len(data):
+            print("Error: Trailing bytes after replay frames", file=sys.stderr)
+            return False
         return True
 
     def print_timeline(self, limit: int = 20) -> None:

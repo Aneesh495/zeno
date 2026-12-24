@@ -50,6 +50,25 @@ class ReplayTimelineTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn("actual.log:2: malformed checkpoint", result.stderr)
 
+    def test_replay_requires_exact_magic_version_and_end_of_stream(self):
+        valid = replay((1, 2))
+        magic = b"ZENO_REPLAY"
+        malformed = struct.pack("<H", len(magic) + 1) + magic + b"\xff" + valid[2 + len(magic):]
+        future = bytearray(valid)
+        struct.pack_into("<i", future, 2 + len(magic), 2)
+        for data, diagnostic in ((malformed, "Invalid replay magic"),
+                                 (future, "Unsupported replay version"),
+                                 (valid + b"extra", "Trailing bytes")):
+            with self.subTest(diagnostic=diagnostic), tempfile.TemporaryDirectory() as stage:
+                path = pathlib.Path(stage) / "invalid.znr"
+                path.write_bytes(data)
+                result = subprocess.run([sys.executable, str(SCRIPT), str(path)],
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(diagnostic, result.stderr)
+        self.assertIn("0x0001", self.inspect((1, 2)))
+
     def test_truncated_recording_reports_an_error_without_a_traceback(self):
         valid = replay((1, 2), (3, 4))
         for size in (5, 25, 35, 41, len(valid) - 1):

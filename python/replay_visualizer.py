@@ -57,6 +57,13 @@ class ReplayVisualizer:
             print(f"Error: Unsupported replay version {self.version}", file=sys.stderr)
             return False
 
+        if not 1 <= self.player_count <= 255:
+            print("Error: Invalid player count", file=sys.stderr)
+            return False
+        if self.tick_rate_hz <= 0:
+            print("Error: Invalid tick rate", file=sys.stderr)
+            return False
+
         # Read frames count
         frame_count = struct.unpack_from("<i", data, offset)[0]
         offset += 4
@@ -74,6 +81,9 @@ class ReplayVisualizer:
                 return incomplete()
             frame_idx, chk_hash, num_players = struct.unpack_from("<iiB", data, offset)
             offset += 9
+            if num_players > self.player_count:
+                print("Error: Frame input count exceeds player count", file=sys.stderr)
+                return False
             if len(data) - offset < 4 * num_players:
                 return incomplete()
 

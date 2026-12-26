@@ -60,3 +60,15 @@ jobs:
             exit 1
           fi
           grep -F 'rollback count decreased from 1 to 0 at tick 60' "$stage/error"
+
+  haxe-bitset:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Ubuntu Haxe compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y haxe=1:4.3.3-1build2
+          test "$(haxe --version)" = "4.3.3"
+      - name: Run isolated native symbolic set checks
+        run: haxe -cp src -cp tests/haxe -main BitSetProof --interp

@@ -132,7 +132,9 @@ class BitSet {
      */
     public function hashCode(): Int32 {
         var h: Int32 = 0x811c9dc5; // FNV-1a basis
+        // Equality ignores unused trailing words, so the hash must too.
         var len = words.length;
+        while (len > 0 && words[len - 1] == 0) len--;
         for (i in 0...len) {
             var w = words[i];
             h = (h ^ (w & 0xFF)) * 0x01000193;

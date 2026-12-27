@@ -168,6 +168,40 @@ class PartitionLatticeProof {
         try { PartitionLattice.fromOrdinal(10,115975); } catch (_:Dynamic) { invalidRank = true; }
         check(invalidRank,"ordinal boundary");
         Sys.println("Partition ordinals: 279 literal rank inverses, Bell10=115975 and hard boundary controls passed");
+
+        var certificates=0;
+        for(n in 0...5) {
+            var population=literalPartitions(n);
+            for(a in population) for(b in population) {
+                check(PartitionCertificate.verify(PartitionCertificate.build(a,b)),"detached proof");
+                certificates++;
+            }
+        }
+        for(b in literalPartitions(5)) {
+            check(PartitionCertificate.verify(PartitionCertificate.build([0,1,2,3,4],b)),"five-label proof");
+            certificates++;
+        }
+        check(certificates==308,"certificate population");
+        var attacks=0;
+        var c=PartitionCertificate.build([0,1,2],[0,0,0]);
+        c.mobius++;
+        check(!PartitionCertificate.verify(c),"altered incidence"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.chains="03";
+        check(!PartitionCertificate.verify(c),"noncanonical count"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.ordinalB++;
+        check(!PartitionCertificate.verify(c),"altered ordinal"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.rankA++;
+        check(!PartitionCertificate.verify(c),"altered rank"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.meet=[0,0,0];
+        check(!PartitionCertificate.verify(c),"altered meet"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.join=[0,1,2];
+        check(!PartitionCertificate.verify(c),"altered join"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.comparable=false;
+        check(!PartitionCertificate.verify(c),"altered relation"); attacks++;
+        c=PartitionCertificate.build([0,1,2],[0,0,0]); c.a=[1,2,3];
+        check(!PartitionCertificate.verify(c),"noncanonical labels"); attacks++;
+        check(attacks==8,"altered proof controls");
+        Sys.println("Partition certificates: 308 detached replays and 8 altered witnesses passed");
         Sys.println("Partition lattice: 76 literal partitions, 2960 pairs, 3510 extremal controls and Bell7=877 passed");
     }
 }

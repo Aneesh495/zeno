@@ -1,3 +1,5 @@
+import haxe.Int64;
+
 /** Independent literal controls for the finite partition lattice. */
 class PartitionLatticeProof {
     static function check(ok:Bool, message:String):Void {
@@ -92,6 +94,58 @@ class PartitionLatticeProof {
         var mismatch = false;
         try { PartitionLattice.join([0],[0,1]); } catch (_:Dynamic) { mismatch = true; }
         check(mismatch, "different universes");
+
+        var comparable = 0;
+        var negative = 0;
+        var muSum = 0;
+        var chainSum = 0;
+        for (n in 0...6) {
+            var population = literalPartitions(n);
+            population.sort(function(a,b) return PartitionLattice.rank(a)-PartitionLattice.rank(b));
+            for (a in population) {
+                var mu = new Map<String, Int>();
+                var chains = new Map<String, Int>();
+                for (b in population) {
+                    if (!PartitionLattice.refines(a,b)) {
+                        check(PartitionLattice.mobius(a,b) == 0, "incomparable incidence");
+                        check(Int64.compare(PartitionLattice.saturatedChains(a,b),Int64.ofInt(0))==0,
+                            "incomparable chains");
+                        continue;
+                    }
+                    comparable++;
+                    var key = b.join(",");
+                    var value = 1;
+                    var count = 1;
+                    if (!PartitionLattice.same(a,b)) {
+                        value = 0;
+                        count = 0;
+                        for (z in population) {
+                            var zk = z.join(",");
+                            if (zk != key && PartitionLattice.refines(a,z) && PartitionLattice.refines(z,b)) {
+                                value -= mu.get(zk);
+                                if (PartitionLattice.rank(z)+1 == PartitionLattice.rank(b))
+                                    count += chains.get(zk);
+                            }
+                        }
+                    }
+                    mu.set(key,value);
+                    chains.set(key,count);
+                    check(PartitionLattice.mobius(a,b)==value, "incidence recurrence");
+                    check(Int64.compare(PartitionLattice.saturatedChains(a,b),Int64.ofInt(count))==0,
+                        "saturated chain recurrence");
+                    if (value<0) negative++;
+                    muSum += value;
+                    chainSum += count;
+                }
+            }
+        }
+        check(comparable==435 && negative==224 && muSum==6 && chainSum==1186, "interval totals");
+        var bottom = [for (i in 0...10) i];
+        var top = [for (_ in 0...10) 0];
+        check(PartitionLattice.mobius(bottom,top)==-362880, "hard Mobius");
+        check(Int64.compare(PartitionLattice.saturatedChains(bottom,top),
+            Int64.ofInt(2571912)*Int64.ofInt(1000))==0,"hard 64-bit chains");
+        Sys.println("Partition intervals: 435 independent recurrence cases, 224 negative Mobius values, exact 2571912000 hard chains passed");
         Sys.println("Partition lattice: 76 literal partitions, 2960 pairs, 3510 extremal controls and Bell7=877 passed");
     }
 }

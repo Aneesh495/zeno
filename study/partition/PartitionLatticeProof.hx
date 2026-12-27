@@ -146,6 +146,28 @@ class PartitionLatticeProof {
         check(Int64.compare(PartitionLattice.saturatedChains(bottom,top),
             Int64.ofInt(2571912)*Int64.ofInt(1000))==0,"hard 64-bit chains");
         Sys.println("Partition intervals: 435 independent recurrence cases, 224 negative Mobius values, exact 2571912000 hard chains passed");
+
+        var inverses = 0;
+        for (n in 0...7) {
+            var literal = literalPartitions(n);
+            literal.sort(function(a,b) return Reflect.compare(a.join(","),b.join(",")));
+            check(PartitionLattice.count(n)==literal.length,"ordinal population");
+            for (i in 0...literal.length) {
+                check(PartitionLattice.ordinal(literal[i])==i,"literal rank");
+                check(PartitionLattice.same(PartitionLattice.fromOrdinal(n,i),literal[i]),"literal unrank");
+                inverses++;
+            }
+        }
+        check(inverses==279,"literal ordinal count");
+        check(PartitionLattice.count(10)==115975,"Bell10");
+        check(PartitionLattice.same(PartitionLattice.fromOrdinal(10,0),[for (_ in 0...10) 0]),"first");
+        check(PartitionLattice.same(PartitionLattice.fromOrdinal(10,115974),[for (i in 0...10) i]),"last");
+        for (i in [1,7,123,1000,57987,115973])
+            check(PartitionLattice.ordinal(PartitionLattice.fromOrdinal(10,i))==i,"hard ordinal inverse");
+        var invalidRank = false;
+        try { PartitionLattice.fromOrdinal(10,115975); } catch (_:Dynamic) { invalidRank = true; }
+        check(invalidRank,"ordinal boundary");
+        Sys.println("Partition ordinals: 279 literal rank inverses, Bell10=115975 and hard boundary controls passed");
         Sys.println("Partition lattice: 76 literal partitions, 2960 pairs, 3510 extremal controls and Bell7=877 passed");
     }
 }

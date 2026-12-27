@@ -144,4 +144,52 @@ class PartitionLattice {
         }
         return result;
     }
+
+    /** Exact suffix mass for a partially labelled restricted-growth word. */
+    static function suffixMass(remaining:Int, used:Int):Int {
+        if (remaining == 0) return 1;
+        return used*suffixMass(remaining-1, used) + suffixMass(remaining-1, used+1);
+    }
+
+    public static function count(n:Int):Int {
+        if (n < 0 || n > MAX_LABELS) throw "count supports 0..10 labels";
+        return suffixMass(n, 0);
+    }
+
+    /** Lexicographic ordinal without materializing the partition population. */
+    public static function ordinal(a:Array<Int>):Int {
+        checked(a);
+        var used = 0;
+        var rank = 0;
+        for (i in 0...a.length) {
+            var remaining = a.length-i-1;
+            for (v in 0...a[i])
+                rank += suffixMass(remaining, v == used ? used+1 : used);
+            if (a[i] == used) used++;
+        }
+        return rank;
+    }
+
+    public static function fromOrdinal(n:Int, index:Int):Array<Int> {
+        if (index < 0 || index >= count(n)) throw "ordinal outside population";
+        var used = 0;
+        var out:Array<Int> = [];
+        for (i in 0...n) {
+            var remaining = n-i-1;
+            var found = false;
+            for (v in 0...(used+1)) {
+                var nextUsed = v == used ? used+1 : used;
+                var mass = suffixMass(remaining, nextUsed);
+                if (index < mass) {
+                    out.push(v);
+                    used = nextUsed;
+                    found = true;
+                    break;
+                }
+                index -= mass;
+            }
+            if (!found) throw "ordinal invariant";
+        }
+        return out;
+    }
 }

@@ -192,4 +192,42 @@ class PartitionLattice {
         }
         return out;
     }
+
+    /** Integer partitions (not set partitions): preserve the largest square
+     * while complementing the two residual rectangles independently.
+     * The signed area sum of the pair is side*(rows+columns).
+     * Synthetic widths only; no physical shape or runtime input. */
+    public static function durfeeComplement(widths:Array<Int>, columns:Int):Array<Int> {
+        if (widths.length > 20 || columns < 0 || columns > 20) throw "rectangle bound";
+        var side = 0;
+        var previous = columns;
+        for (i in 0...widths.length) {
+            var width = widths[i];
+            if (width < 0 || width > previous) throw "nonincreasing row widths required";
+            if (width > i) side++;
+            previous = width;
+        }
+        var result:Array<Int> = [];
+        for (i in 0...side) result.push(columns + side - widths[side-1-i]);
+        for (i in side...widths.length) result.push(side - widths[widths.length-1-(i-side)]);
+        return result;
+    }
+
+    /** A residual rectangle's self-complementary boundary is a palindrome.
+     * Both dimensions odd are impossible; otherwise the half-boundary
+     * chooses floor(rows/2) positions. The two residual counts multiply. */
+    public static function durfeeComplementFixedCount(rows:Int, columns:Int, side:Int):Int {
+        if (rows < 0 || rows > 20 || columns < 0 || columns > 20 ||
+            side < 0 || side > rows || side > columns) throw "rectangle bound";
+        return fixedRectangle(side, columns-side) * fixedRectangle(rows-side, side);
+    }
+
+    static function fixedRectangle(rows:Int, columns:Int):Int {
+        if (rows % 2 == 1 && columns % 2 == 1) return 0;
+        var n = Std.int((rows+columns)/2);
+        var k = Std.int(rows/2);
+        var count = 1;
+        for (i in 1...(k+1)) count = Std.int(count*(n-k+i)/i);
+        return count;
+    }
 }

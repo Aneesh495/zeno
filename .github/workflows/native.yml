@@ -74,3 +74,24 @@ jobs:
         run: haxe -cp src -cp tests/haxe -main BitSetProof --interp
       - name: Run standalone finite partition lattice proofs
         run: haxe -cp study/partition -main PartitionLatticeProof --interp
+
+      - name: Verify reproducible standalone partition source package
+        run: |
+          set -eu
+          python3 study/partition/package.py "$RUNNER_TEMP/partition-a.zip"
+          python3 study/partition/package.py "$RUNNER_TEMP/partition-b.zip"
+          cmp "$RUNNER_TEMP/partition-a.zip" "$RUNNER_TEMP/partition-b.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/partition-a.zip" "$RUNNER_TEMP/partition-installed"
+          cd "$RUNNER_TEMP/partition-installed"
+          python3 package.py "$RUNNER_TEMP/partition-relocated.zip"
+          cmp "$RUNNER_TEMP/partition-a.zip" "$RUNNER_TEMP/partition-relocated.zip"
+          sha256sum "$RUNNER_TEMP/partition-a.zip"
+          wc -c "$RUNNER_TEMP/partition-a.zip"
+          haxe -cp . -main PartitionLatticeProof --interp
+          test "$(haxe -cp . --run PartitionStudyMain count 10)" = 115975
+          proof=$(haxe -cp . --run PartitionStudyMain prove 4 0 14)
+          haxe -cp . --run PartitionStudyMain verify "$proof" | grep -F 'verified finite partition witness'
+          if haxe -cp . --run PartitionStudyMain verify '{"a":[]}'; then
+            echo 'Malformed witness accepted' >&2
+            exit 1
+          fi

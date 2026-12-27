@@ -1,3 +1,5 @@
+import haxe.Int64;
+
 /** Standalone finite set partition mathematics over abstract integer labels. */
 class PartitionLattice {
     public static inline var MAX_LABELS:Int = 10;
@@ -94,5 +96,52 @@ class PartitionLattice {
         }
         visit([], -1);
         return out;
+    }
+
+    /** Number of fine classes inside each coarse class of a comparable pair. */
+    static function intervalBlocks(a:Array<Int>, b:Array<Int>):Array<Int> {
+        var counts = [for (_ in 0...blocks(b)) 0];
+        var seen = new Map<Int, Bool>();
+        for (i in 0...a.length) {
+            if (!seen.exists(a[i])) {
+                seen.set(a[i], true);
+                counts[b[i]]++;
+            }
+        }
+        return counts;
+    }
+
+    /** Exact incidence-algebra Mobius coefficient of a finite interval.
+        Incomparable pairs have zero incidence. */
+    public static function mobius(a:Array<Int>, b:Array<Int>):Int {
+        if (!refines(a,b)) return 0;
+        var value = 1;
+        for (count in intervalBlocks(a,b)) {
+            for (i in 1...count) value *= -i;
+        }
+        return value;
+    }
+
+    static function binomial(n:Int, k:Int):Int {
+        var result = 1;
+        for (i in 1...(k+1)) result = Std.int(result * (n-i+1) / i);
+        return result;
+    }
+
+    /** Exact number of saturated chains in an interval. Each coarse block
+        merges its fine classes two at a time. Interleave different blocks'
+        steps by a multinomial factor. The 10-label bound fits signed Int64. */
+    public static function saturatedChains(a:Array<Int>, b:Array<Int>):Int64 {
+        if (!refines(a,b)) return Int64.ofInt(0);
+        var result = Int64.ofInt(1);
+        var used = 0;
+        for (count in intervalBlocks(a,b)) {
+            var local = Int64.ofInt(1);
+            for (j in 2...(count+1)) local *= Int64.ofInt(Std.int(j*(j-1)/2));
+            var steps = count-1;
+            result *= local * Int64.ofInt(binomial(used + steps, steps));
+            used += steps;
+        }
+        return result;
     }
 }

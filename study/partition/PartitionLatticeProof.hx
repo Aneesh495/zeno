@@ -1,0 +1,97 @@
+/** Independent literal controls for the finite partition lattice. */
+class PartitionLatticeProof {
+    static function check(ok:Bool, message:String):Void {
+        if (!ok) throw message;
+    }
+
+    static function literalCanonical(word:Array<Int>):Array<Int> {
+        var seen:Array<Int> = [];
+        return [for (x in word) {
+            if (seen.indexOf(x) == -1) seen.push(x);
+            seen.indexOf(x);
+        }];
+    }
+
+    static function literalPartitions(n:Int):Array<Array<Int>> {
+        var unique = new Map<String, Array<Int>>();
+        function visit(word:Array<Int>):Void {
+            if (word.length == n) {
+                var p = literalCanonical(word);
+                unique.set(p.join(","), p);
+                return;
+            }
+            for (x in 0...n) {
+                word.push(x);
+                visit(word);
+                word.pop();
+            }
+        }
+        visit([]);
+        return [for (p in unique) p];
+    }
+
+    static function literalJoin(a:Array<Int>, b:Array<Int>):Array<Int> {
+        var n = a.length;
+        var connected = [for (i in 0...n) [for (j in 0...n)
+            a[i] == a[j] || b[i] == b[j]]];
+        for (k in 0...n)
+            for (i in 0...n)
+                for (j in 0...n)
+                    connected[i][j] = connected[i][j] || (connected[i][k] && connected[k][j]);
+        var labels = [for (i in 0...n) {
+            var representative = i;
+            for (j in 0...i) if (connected[i][j] && j < representative) representative = j;
+            representative;
+        }];
+        return literalCanonical(labels);
+    }
+
+    public static function main():Void {
+        var populations = 0;
+        var pairs = 0;
+        var extremalChecks = 0;
+        var bell = [1, 1, 2, 5, 15, 52];
+        for (n in 0...6) {
+            var expected = literalPartitions(n);
+            var actual = PartitionLattice.enumerate(n);
+            check(expected.length == bell[n] && actual.length == expected.length, "Bell count");
+            var keys = new Map<String, Bool>();
+            for (p in actual) keys.set(p.join(","), true);
+            for (p in expected) check(keys.exists(p.join(",")), "literal partition missing");
+            populations += actual.length;
+            for (a in actual) for (b in actual) {
+                pairs++;
+                var m = PartitionLattice.meet(a, b);
+                var j = PartitionLattice.join(a, b);
+                check(PartitionLattice.same(j, literalJoin(a, b)), "join closure");
+                for (u in 0...n) for (v in 0...n)
+                    check((m[u] == m[v]) == (a[u] == a[v] && b[u] == b[v]), "meet relation");
+                check(PartitionLattice.refines(m,a) && PartitionLattice.refines(m,b), "lower");
+                check(PartitionLattice.refines(a,j) && PartitionLattice.refines(b,j), "upper");
+                check(PartitionLattice.same(PartitionLattice.meet(a,j),a), "absorption meet");
+                check(PartitionLattice.same(PartitionLattice.join(a,m),a), "absorption join");
+                check(PartitionLattice.rank(m) <= PartitionLattice.rank(a), "rank");
+                check(PartitionLattice.rank(a) <= PartitionLattice.rank(j), "rank");
+                if (n <= 4) for (c in actual) {
+                    extremalChecks++;
+                    if (PartitionLattice.refines(c,a) && PartitionLattice.refines(c,b))
+                        check(PartitionLattice.refines(c,m), "greatest lower bound");
+                    if (PartitionLattice.refines(a,c) && PartitionLattice.refines(b,c))
+                        check(PartitionLattice.refines(j,c), "least upper bound");
+                }
+            }
+        }
+        check(populations == 76 && pairs == 2960 && extremalChecks == 3510, "oracle totals");
+        check(PartitionLattice.same(PartitionLattice.canonical([9, -2, 9, 5, -2]), [0,1,0,2,1]), "canonical");
+        check(PartitionLattice.enumerate(7).length == 877, "hard Bell7");
+        for (bad in [[1],[0,2],[0,-1]]) {
+            var rejected = false;
+            try { PartitionLattice.rank(bad); } catch (_:Dynamic) { rejected = true; }
+            check(rejected, "bad canonical input");
+        }
+        var mismatch = false;
+        try { PartitionLattice.join([0],[0,1]); } catch (_:Dynamic) { mismatch = true; }
+        check(mismatch, "different universes");
+        Sys.println("Partition lattice: 76 literal partitions, 2960 pairs, 3510 extremal controls and Bell7=877 passed");
+    }
+}

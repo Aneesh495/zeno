@@ -72,3 +72,5 @@ jobs:
           test "$(haxe --version)" = "4.3.3"
       - name: Run isolated native symbolic set checks
         run: haxe -cp src -cp tests/haxe -main BitSetProof --interp
+      - name: Run standalone finite partition lattice proofs
+        run: haxe -cp study/partition -main PartitionLatticeProof --interp

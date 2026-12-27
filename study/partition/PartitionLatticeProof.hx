@@ -48,7 +48,76 @@ class PartitionLatticeProof {
         return literalCanonical(labels);
     }
 
+
+    static function durfeeLiteralControls():Void {
+        var words=0;
+        var classes=0;
+        var fixed=0;
+        for (rows in 0...7) for (columns in 0...7) {
+            var bySide=[for (_ in 0...(Std.int(Math.min(rows,columns))+1)) 0];
+            function walk(widths:Array<Int>, maximum:Int):Void {
+                if (widths.length!=rows) {
+                    for (x in 0...(maximum+1)) {
+                        widths.push(x);
+                        walk(widths,x);
+                        widths.pop();
+                    }
+                    return;
+                }
+                var side=0;
+                var area=0;
+                for (i in 0...rows) {
+                    if (widths[i]>i) side++;
+                    area+=widths[i];
+                }
+                var expected:Array<Int>=[];
+                // Cell-wise independent reflection inside each residual
+                // rectangle, not the implementation's row-width formula.
+                for (i in 0...rows) {
+                    var width=0;
+                    for (j in 0...columns) {
+                        var present=false;
+                        if (i<side && j<side) present=true;
+                        else if (i<side)
+                            present=columns+side-1-j>=widths[side-1-i];
+                        else if (j<side)
+                            present=side-1-j>=widths[rows+side-1-i];
+                        if (present) width++;
+                    }
+                    expected.push(width);
+                }
+                var actual=PartitionLattice.durfeeComplement(widths,columns);
+                check(PartitionLattice.same(actual,expected),"literal rectangle cell reflection");
+                check(PartitionLattice.same(PartitionLattice.durfeeComplement(actual,columns),widths),"rectangle involution");
+                var otherArea=0;
+                var otherSide=0;
+                for (i in 0...rows) {
+                    otherArea+=actual[i];
+                    if (actual[i]>i) otherSide++;
+                }
+                check(otherSide==side && area+otherArea==side*(rows+columns),"conditioned area reversal");
+                if (PartitionLattice.same(actual,widths)) {
+                    bySide[side]++;
+                    fixed++;
+                }
+                words++;
+            }
+            walk([],columns);
+            for (side in 0...bySide.length) {
+                check(bySide[side]==PartitionLattice.durfeeComplementFixedCount(rows,columns,side),"fixed boundary count");
+                classes++;
+            }
+        }
+        check(words==3431 && classes==140 && fixed==175,"rectangle literal totals");
+        check(PartitionLattice.durfeeComplementFixedCount(20,20,10)==63504,"hard palindrome product");
+        var rejected=false;
+        try { PartitionLattice.durfeeComplement([1,2],2); } catch (_:Dynamic) { rejected=true; }
+        check(rejected,"invalid row widths rejected");
+        Sys.println("Durfee complement: 3431 literal rectangle partitions, 140 fixed-point classes, 175 fixed outlines passed");
+    }
+
     public static function main():Void {
+        durfeeLiteralControls();
         var populations = 0;
         var pairs = 0;
         var extremalChecks = 0;

@@ -63,10 +63,14 @@ abstract FPNumber(Int32) {
     }
 
     public static inline function fromInt(v: Int): FPNumber {
+        if (v > 32767) return MAX_VALUE;
+        if (v < -32768) return MIN_VALUE;
         return new FPNumber(v << SHIFT);
     }
 
     public static inline function fromFloat(v: Float): FPNumber {
+        if (v >= 32768.0) return MAX_VALUE;
+        if (v <= -32768.0) return MIN_VALUE;
         return new FPNumber(Std.int(v * 65536.0));
     }
 
@@ -84,6 +88,7 @@ abstract FPNumber(Int32) {
 
     @:op(-A)
     public static inline function negate(a: FPNumber): FPNumber {
+        if (a.getRaw() == RAW_MIN) return MAX_VALUE;
         return new FPNumber(-a.getRaw());
     }
 

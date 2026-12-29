@@ -132,6 +132,59 @@ class FixedScalarProof {
         output("Mixed integer arithmetic: " + count + " exact controls passed");
     }
 
+    static function decimalControls(): Void {
+        var rows = [
+            {input: "0", raw: 0, canonical: "0"},
+            {input: "-0", raw: 0, canonical: "0"},
+            {input: "+0.0000000000000001", raw: 0, canonical: "0"},
+            {input: "-0.0000000000000001", raw: 0, canonical: "0"},
+            {input: "1.0", raw: 65536, canonical: "1"},
+            {input: "-1.000000001", raw: -65536, canonical: "-1"},
+            {input: "0.0000152587890625", raw: 1, canonical: "0.0000152587890625"},
+            {input: "0.0000152587890624", raw: 0, canonical: "0"},
+            {input: "-0.0000152587890625", raw: -1, canonical: "-0.0000152587890625"},
+            {input: "32767.9999847412109375", raw: 2147483647, canonical: "32767.9999847412109375"},
+            {input: "32767.9999847412109374", raw: 2147483646, canonical: "32767.999969482421875"},
+            {input: "32768", raw: 2147483647, canonical: "32767.9999847412109375"},
+            {input: "-32768", raw: (-2147483647 - 1), canonical: "-32768"},
+            {input: "-32767.9999847412109375", raw: -2147483647, canonical: "-32767.9999847412109375"},
+            {input: "-32768.0000000001", raw: (-2147483647 - 1), canonical: "-32768"},
+            {input: "999999999999999999999999.123456", raw: 2147483647, canonical: "32767.9999847412109375"},
+            {input: "-999999999999999999999999.123456", raw: (-2147483647 - 1), canonical: "-32768"},
+            {input: "000000001.5000", raw: 98304, canonical: "1.5"},
+            {input: "123.456789", raw: 8090864, canonical: "123.456787109375"},
+            {input: "-3.141592653589793", raw: -205887, canonical: "-3.1415863037109375"},
+        ];
+        for (row in rows) {
+            var value = FPNumber.fromDecimal(row.input);
+            check(value.getRaw() == row.raw, "decimal parse " + row.input);
+            check(value.toDecimal() == row.canonical, "canonical decimal " + row.input);
+        }
+        var invalid = ["", "+", "-", ".", "1.", ".1", "1..2", "1e2", " 1", "1 ", "1,2", "NaN",
+            "Infinity", "--1", "+-1", "１２", "12x", "999999999999999999999999x"];
+        invalid.push([for (_ in 0...129) "1"].join(""));
+        for (input in invalid) {
+            var rejected = false;
+            try {
+                FPNumber.fromDecimal(input);
+            } catch (_: Dynamic) {
+                rejected = true;
+            }
+            check(rejected, "invalid decimal rejected: " + input);
+        }
+        // Deterministic raw values, including both signs; exact roundtrip must
+        // hold without floating-point parsing or formatting.
+        var raw: Int = 123456789;
+        for (_ in 0...512) {
+            raw = (raw << 13) ^ raw;
+            raw = (raw >>> 17) ^ raw;
+            raw = (raw << 5) ^ raw;
+            var value = FPNumber.fromRaw(raw);
+            check(FPNumber.fromDecimal(value.toDecimal()).getRaw() == raw, "decimal raw roundtrip");
+        }
+        output("Decimal scalar: " + (rows.length * 2 + invalid.length + 512) + " exact controls passed");
+    }
+
     static function output(message: String): Void {
         #if js
         js.Syntax.code("console.log({0})", message);
@@ -156,5 +209,6 @@ class FixedScalarProof {
         check(-FPNumber.ONE == FPNumber.fromInt(-1), "ordinary negation");
         output("Fixed scalar saturation: 13 controls passed");
         mixedIntegerControls();
+        decimalControls();
     }
 }

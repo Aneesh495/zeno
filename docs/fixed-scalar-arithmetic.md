@@ -41,3 +41,28 @@ The table contains 99 independent raw/integer pairs and eight operator
 checks per pair. It includes signed extrema, exact integer limits,
 zero divisors, cancellation and signed division. Literal expectations
 were calculated using unbounded integer arithmetic.
+
+## Exact decimal interchange
+
+`FPNumber.fromDecimal(text)` accepts at most 128 ASCII characters:
+an optional sign, one or more integer digits, and an optional dot followed
+by one or more fractional digits. Whitespace, exponents, non-ASCII digits,
+nonfinite spellings and incomplete forms are rejected. Valid text is
+quantized toward zero and saturated; malformed input never becomes a
+numeric result merely because the magnitude already exceeds the range.
+
+The fractional conversion uses a right-to-left integer recurrence. If
+the next suffix contributes raw fraction `q`, incorporating the digit
+`d` gives floor((65536 × d + q) / 10). Nested floors for nonnegative
+integer division preserve the exact final floor. The accumulator cannot
+exceed 65535. No floating-point conversion is used.
+
+`toDecimal()` emits the exact canonical decimal, without redundant zeroes
+or a negative zero. Fractional digits are generated from the remainder
+modulo 65536, terminating within 16 digits because the denominator is
+2^16. Thus every raw value roundtrips exactly through this representation,
+including the negative endpoint. `toString()` retains its existing
+formatting behavior for compatibility.
+
+The scalar proof also checks literal parse/format pairs, malformed inputs
+and 512 deterministic signed raw roundtrips on both supported test targets.

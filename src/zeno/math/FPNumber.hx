@@ -74,6 +74,80 @@ abstract FPNumber(Int32) {
         return new FPNumber(Std.int(v * 65536.0));
     }
 
+    /**
+     * Parse a bounded, plain decimal without using floating point. Optional
+     * sign, required integer digits, optional nonempty fractional digits.
+     * Quantize toward zero and saturate to the representable raw range.
+     */
+    public static function fromDecimal(value: String): FPNumber {
+        if (value == null || value.length == 0 || value.length > 128)
+            throw "invalid fixed decimal";
+        var index = 0;
+        var negative = value.charAt(0) == "-";
+        if (negative || value.charAt(0) == "+") index++;
+        var integerStart = index;
+        var whole = 0;
+        while (index < value.length) {
+            var digit = value.charCodeAt(index) - 48;
+            if (digit < 0 || digit > 9) break;
+            // Keep validating even once magnitude is known to saturate.
+            if (whole <= 32768) whole = whole * 10 + digit;
+            index++;
+        }
+        if (index == integerStart) throw "invalid fixed decimal";
+        var fraction = 0;
+        if (index < value.length && value.charAt(index) == ".") {
+            index++;
+            var fractionStart = index;
+            while (index < value.length) {
+                var digit = value.charCodeAt(index) - 48;
+                if (digit < 0 || digit > 9) throw "invalid fixed decimal";
+                index++;
+            }
+            if (index == fractionStart) throw "invalid fixed decimal";
+            // Reverse decimal recurrence: taking floor at each positive
+            // divide by ten preserves the final floor exactly.
+            var cursor = index;
+            while (cursor > fractionStart) {
+                cursor--;
+                var digit = value.charCodeAt(cursor) - 48;
+                fraction = Int64.toInt(Int64.div(Int64.ofInt(digit * 65536 + fraction), Int64.ofInt(10)));
+            }
+        }
+        if (index != value.length) throw "invalid fixed decimal";
+        if (whole >= 32768) return negative ? MIN_VALUE : MAX_VALUE;
+        var raw: Int = whole * 65536 + fraction;
+        return new FPNumber(negative ? -raw : raw);
+    }
+
+    /**
+     * Exact canonical base-ten representation of the raw value. Each
+     * fractional digit is obtained by integer remainder expansion; Q16.16
+     * has at most sixteen fractional decimal digits.
+     */
+    public function toDecimal(): String {
+        var raw: Int = this;
+        var negative = raw < 0;
+        var whole = raw >> SHIFT;
+        var remainder = raw & 0xFFFF;
+        if (negative) {
+            whole = -whole;
+            if (remainder != 0) {
+                whole--;
+                remainder = 65536 - remainder;
+            }
+        }
+        var result = (negative ? "-" : "") + Std.string(whole);
+        if (remainder == 0) return result;
+        result += ".";
+        while (remainder != 0) {
+            var expanded = remainder * 10;
+            result += Std.string(expanded >> SHIFT);
+            remainder = expanded & 0xFFFF;
+        }
+        return result;
+    }
+
     public inline function toInt(): Int {
         return this >> SHIFT;
     }

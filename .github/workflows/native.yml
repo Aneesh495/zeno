@@ -72,6 +72,13 @@ jobs:
           test "$(haxe --version)" = "4.3.3"
       - name: Run isolated native fixed scalar bounds
         run: haxe -cp src -cp tests/haxe -main FixedScalarProof --interp
+      - name: Compare native and JavaScript scalar controls
+        run: |
+          haxe -cp src -cp tests/haxe -main FixedScalarProof --interp > "$RUNNER_TEMP/scalar-native.txt"
+          haxe -cp src -cp tests/haxe -main FixedScalarProof -js "$RUNNER_TEMP/scalar.js"
+          node "$RUNNER_TEMP/scalar.js" > "$RUNNER_TEMP/scalar-js.txt"
+          cmp "$RUNNER_TEMP/scalar-native.txt" "$RUNNER_TEMP/scalar-js.txt"
+          cat "$RUNNER_TEMP/scalar-native.txt"
       - name: Run isolated native symbolic set checks
         run: haxe -cp src -cp tests/haxe -main BitSetProof --interp
       - name: Run standalone finite partition lattice proofs

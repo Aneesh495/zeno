@@ -102,14 +102,22 @@ abstract FPNumber(Int32) {
         return new FPNumber(Int64.toInt(sum));
     }
 
+    // Mixed operands use the full signed Int before the final Q16.16 clamp.
+    // Converting with fromInt first would prematurely discard magnitude.
+    private static inline function clampRaw(raw: Int64): FPNumber {
+        if (Int64.compare(raw, MAX_64) > 0) return MAX_VALUE;
+        if (Int64.compare(raw, MIN_64) < 0) return MIN_VALUE;
+        return new FPNumber(Int64.toInt(raw));
+    }
+
     @:op(A + B)
     public static inline function addInt(a: FPNumber, b: Int): FPNumber {
-        return add(a, fromInt(b));
+        return clampRaw(Int64.add(Int64.ofInt(a.getRaw()), Int64.shl(Int64.ofInt(b), SHIFT)));
     }
 
     @:op(A + B)
     public static inline function intAdd(a: Int, b: FPNumber): FPNumber {
-        return add(fromInt(a), b);
+        return addInt(b, a);
     }
 
     @:op(A - B)
@@ -124,12 +132,12 @@ abstract FPNumber(Int32) {
 
     @:op(A - B)
     public static inline function subInt(a: FPNumber, b: Int): FPNumber {
-        return sub(a, fromInt(b));
+        return clampRaw(Int64.sub(Int64.ofInt(a.getRaw()), Int64.shl(Int64.ofInt(b), SHIFT)));
     }
 
     @:op(A - B)
     public static inline function intSub(a: Int, b: FPNumber): FPNumber {
-        return sub(fromInt(a), b);
+        return clampRaw(Int64.sub(Int64.shl(Int64.ofInt(a), SHIFT), Int64.ofInt(b.getRaw())));
     }
 
     @:op(A * B)
@@ -145,12 +153,12 @@ abstract FPNumber(Int32) {
 
     @:op(A * B)
     public static inline function mulInt(a: FPNumber, b: Int): FPNumber {
-        return mul(a, fromInt(b));
+        return clampRaw(Int64.mul(Int64.ofInt(a.getRaw()), Int64.ofInt(b)));
     }
 
     @:op(A * B)
     public static inline function intMul(a: Int, b: FPNumber): FPNumber {
-        return mul(fromInt(a), b);
+        return mulInt(b, a);
     }
 
     @:op(A / B)
@@ -171,12 +179,17 @@ abstract FPNumber(Int32) {
     @:op(A / B)
     public static inline function divInt(a: FPNumber, b: Int): FPNumber {
         if (b == 0) return a.getRaw() >= 0 ? MAX_VALUE : MIN_VALUE;
-        return div(a, fromInt(b));
+        return clampRaw(Int64.div(Int64.ofInt(a.getRaw()), Int64.ofInt(b)));
     }
 
     @:op(A / B)
     public static inline function intDiv(a: Int, b: FPNumber): FPNumber {
-        return div(fromInt(a), b);
+        var raw = b.getRaw();
+        if (raw == 0) return a >= 0 ? MAX_VALUE : MIN_VALUE;
+        // a * 2^32 fits signed 64 bits, except that dividing MIN64 by -1
+        // cannot be represented even in the widened quotient. Clamp directly.
+        if (a == (-2147483647 - 1) && raw == -1) return MAX_VALUE;
+        return clampRaw(Int64.div(Int64.shl(Int64.ofInt(a), 2 * SHIFT), Int64.ofInt(raw)));
     }
 
     @:op(A == B)

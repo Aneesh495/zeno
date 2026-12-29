@@ -79,6 +79,30 @@ jobs:
           node "$RUNNER_TEMP/scalar.js" > "$RUNNER_TEMP/scalar-js.txt"
           cmp "$RUNNER_TEMP/scalar-native.txt" "$RUNNER_TEMP/scalar-js.txt"
           cat "$RUNNER_TEMP/scalar-native.txt"
+      - name: Run independent scalar calculator oracle
+        run: python3 tests/verify_scalar_cli.py
+      - name: Verify reproducible detached scalar source package
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/scalar-package"
+          python3 scripts/package_scalar.py "$RUNNER_TEMP/scalar-package/scalar.zip"
+          python3 scripts/package_scalar.py "$RUNNER_TEMP/scalar-copy.zip"
+          cmp "$RUNNER_TEMP/scalar-package/scalar.zip" "$RUNNER_TEMP/scalar-copy.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/scalar-package/scalar.zip" "$RUNNER_TEMP/scalar-installed"
+          cd "$RUNNER_TEMP/scalar-installed"
+          sha256sum -c SHA256SUMS
+          python3 scripts/package_scalar.py "$RUNNER_TEMP/scalar-relocated.zip"
+          cmp "$RUNNER_TEMP/scalar-package/scalar.zip" "$RUNNER_TEMP/scalar-relocated.zip"
+          haxe -cp src -cp tests/haxe -main FixedScalarProof --interp
+          python3 tests/verify_scalar_cli.py
+          cd "$RUNNER_TEMP/scalar-package"
+          sha256sum scalar.zip > scalar.zip.sha256
+      - name: Upload verified standalone scalar source
+        uses: actions/upload-artifact@v4
+        with:
+          name: scalar-source
+          path: ${{ runner.temp }}/scalar-package/
+          if-no-files-found: error
       - name: Run isolated native symbolic set checks
         run: haxe -cp src -cp tests/haxe -main BitSetProof --interp
       - name: Run standalone finite partition lattice proofs

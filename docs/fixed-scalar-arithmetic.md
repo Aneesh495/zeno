@@ -66,3 +66,35 @@ formatting behavior for compatibility.
 
 The scalar proof also checks literal parse/format pairs, malformed inputs
 and 512 deterministic signed raw roundtrips on both supported test targets.
+
+## Local calculator and standalone source package
+
+The local Haxe interpreter supports direct scalar commands:
+
+```sh
+haxe -cp src --run zeno.math.ScalarMain parse -1.25
+haxe -cp src --run zeno.math.ScalarMain format 65535
+haxe -cp src --run zeno.math.ScalarMain mixed mul 1 65536
+```
+
+Each result is two tab-separated columns: the raw signed integer and its
+exact canonical decimal. The mixed command takes an operation, raw integer
+and full signed integer; supported names are add, radd, sub, rsub, mul,
+rmul, div and rdiv. Invalid single requests exit with status 2.
+Batch mode consumes tab-separated command lines from standard input and
+returns one OK result or ERR diagnostic per line, preserving order.
+
+Run the independent rational oracle, or build and verify the reproducible
+source-only package with Haxe 4.3.3 and Python 3:
+
+```sh
+python3 tests/verify_scalar_cli.py
+python3 scripts/package_scalar.py scalar.zip
+python3 -m zipfile -e scalar.zip scalar-installed
+cd scalar-installed
+sha256sum -c SHA256SUMS
+haxe -cp src -cp tests/haxe -main FixedScalarProof --interp
+python3 tests/verify_scalar_cli.py
+```
+
+This is an offline scalar tool, not a simulation or networking CLI.

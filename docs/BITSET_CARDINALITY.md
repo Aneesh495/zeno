@@ -1,0 +1,5 @@
+# Bitset cardinality invariant
+
+The active cardinality equals the sum of the population counts of the vector's words. A set of a previously clear bit increments it exactly once; a clear of a previously set bit decrements it exactly once. A duplicate set or absent clear changes neither. Capacity growth copies words unchanged, clone copies both the words and cardinality, and reset zeroes both. Negative queries are absent, negative clears are no-ops, and negative sets reject.
+
+Each count now reads one integer instead of visiting every allocated word. Mutating a bit adds a checked mask test but no extra pass. The native test checks 2,048 deterministic operations against an independent set, including capacity growth, duplicate sets, resets and clone independence. The wide sparse timed diagnostic compares the original word scan against the cached count and independently checks their totals; the tiny control exposes the case where scanning is already cheap. The 262,144-bit fixture executes 2,097,152 word visits across 256 literal scans versus none for cached queries. Timings are local interpreter observations, not physical simulation throughput.

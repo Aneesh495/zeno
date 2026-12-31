@@ -6,6 +6,26 @@ class BitSetProof {
         if (!value) throw label;
     }
 
+    static function scanCount(value:BitSet):Int {
+        var result = 0;
+        for (i in 0...value.words.length) result += BitSet.popcount32(value.words[i]);
+        return result;
+    }
+
+    static function countExperiment(label:String, value:BitSet, repeats:Int):Void {
+        var scan = 0;
+        var cached = 0;
+        var start = haxe.Timer.stamp();
+        for (i in 0...repeats) scan += scanCount(value);
+        var scanMs = (haxe.Timer.stamp() - start) * 1000.0;
+        start = haxe.Timer.stamp();
+        for (i in 0...repeats) cached += value.countSetBits();
+        var cacheMs = (haxe.Timer.stamp() - start) * 1000.0;
+        check(scan == cached, "count experiment " + label);
+        Sys.println(label + " scan word visits=" + (value.words.length*repeats) +
+            " cached word visits=0 scan_ms=" + scanMs + " cached_ms=" + cacheMs);
+    }
+
     static function main():Void {
         var short = new BitSet(32);
         var long = new BitSet(256);
@@ -55,6 +75,12 @@ class BitSetProof {
             }
         }
 
+        var wide = new BitSet(262144);
+        for (i in 0...256) wide.set(i*997);
+        countExperiment("wide sparse",wide,256);
+        var tiny = new BitSet(32);
+        tiny.set(31);
+        countExperiment("tiny control",tiny,256);
         Sys.println("Haxe symbolic bitset checks passed");
     }
 }

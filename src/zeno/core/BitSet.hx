@@ -12,6 +12,7 @@ import haxe.ds.Vector;
 class BitSet {
     private var words: Vector<Int32>;
     private var capacity: Int;
+    private var cardinality: Int;
 
     /**
      * Initializes a bit set with a designated bit capacity.
@@ -19,6 +20,7 @@ class BitSet {
      */
     public function new(initialCapacity: Int = 64) {
         this.capacity = initialCapacity > 0 ? initialCapacity : 64;
+        this.cardinality = 0;
         var wordCount = (this.capacity + 31) >> 5;
         this.words = new Vector<Int32>(wordCount);
         for (i in 0...wordCount) {
@@ -31,29 +33,38 @@ class BitSet {
      * Automatically expands capacity if needed.
      */
     public function set(index: Int): Void {
+        if (index < 0) throw "Negative bit index";
         ensureCapacity(index + 1);
         var wordIndex = index >> 5;
         var bitOffset = index & 31;
         var current = words[wordIndex];
-        words[wordIndex] = current | (1 << bitOffset);
+        var mask = 1 << bitOffset;
+        if ((current & mask) == 0) {
+            words[wordIndex] = current | mask;
+            cardinality++;
+        }
     }
 
     /**
      * Clears the bit at the specified index to false (0).
      */
     public function clear(index: Int): Void {
-        if (index >= capacity) return;
+        if (index < 0 || index >= capacity) return;
         var wordIndex = index >> 5;
         var bitOffset = index & 31;
         var current = words[wordIndex];
-        words[wordIndex] = current & ~(1 << bitOffset);
+        var mask = 1 << bitOffset;
+        if ((current & mask) != 0) {
+            words[wordIndex] = current & ~mask;
+            cardinality--;
+        }
     }
 
     /**
      * Tests whether the bit at the specified index is set.
      */
     public function get(index: Int): Bool {
-        if (index >= capacity) return false;
+        if (index < 0 || index >= capacity) return false;
         var wordIndex = index >> 5;
         var bitOffset = index & 31;
         return (words[wordIndex] & (1 << bitOffset)) != 0;
@@ -67,6 +78,7 @@ class BitSet {
         for (i in 0...len) {
             words[i] = 0;
         }
+        cardinality = 0;
     }
 
     /**
@@ -107,12 +119,7 @@ class BitSet {
      * Counts the total number of set bits (Hamming weight).
      */
     public function countSetBits(): Int {
-        var count = 0;
-        var len = words.length;
-        for (i in 0...len) {
-            count += popcount32(words[i]);
-        }
-        return count;
+        return cardinality;
     }
 
     /**
@@ -124,6 +131,7 @@ class BitSet {
         for (i in 0...len) {
             copy.words[i] = this.words[i];
         }
+        copy.cardinality = this.cardinality;
         return copy;
     }
 
